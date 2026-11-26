@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeneIDE — Pre-mRNA Splicing, Mutation &amp; NMD Code Debugger</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <span class="logo-bracket">{</span><span class="logo-dna">GT·AG</span><span class="logo-bracket">}</span>
+      </div>
+      <div class="brand-text">
+        <h1>GeneIDE <span class="version-pill">v1.0</span></h1>
+        <p data-i18n="subtitle">Pre-mRNA Splicing, Mutation &amp; NMD Code Debugger</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="control-group">
+        <label for="geneSelect" data-i18n="geneLabel">Gene Model</label>
+        <select id="geneSelect" class="select-input"></select>
+      </div>
+      <button id="btnResetWT" class="btn btn-secondary" type="button" data-i18n="resetWT">Reset to WT</button>
+      <button id="btnRunScan" class="btn btn-accent" type="button" data-i18n="scanSNPs">Scan Critical SNPs</button>
+      <div class="lang-toggle" role="group" aria-label="Language toggle">
+        <button id="langEN" class="lang-btn active" type="button" data-lang="en">EN</button>
+        <button id="langTR" class="lang-btn" type="button" data-lang="tr">TR</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="ide-layout">
+    <!-- Left Sidebar: Gene Info, Clinical Presets, Mutation Queue -->
+    <aside class="sidebar">
+      <section class="panel gene-meta-panel">
+        <div class="panel-header">
+          <span class="panel-title" id="geneHeaderTitle">HBB</span>
+          <span class="chip chip-muted" id="geneChrChip">chr11p15.4</span>
+        </div>
+        <p class="gene-desc" id="geneSummary"></p>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <span class="stat-label" data-i18n="statPrem">Pre-mRNA</span>
+            <span class="stat-value" id="statPremLen">—</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" data-i18n="statMrna">Mature mRNA</span>
+            <span class="stat-value" id="statMrnaLen">—</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" data-i18n="statProt">Protein</span>
+            <span class="stat-value" id="statProtLen">—</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" data-i18n="statExons">Exons</span>
+            <span class="stat-value" id="statExonCount">—</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel presets-panel">
+        <div class="panel-header">
+          <span class="panel-title" data-i18n="presetsTitle">Clinical Disease Presets</span>
+          <span class="chip chip-teal" data-i18n="oneClick">1-Click</span>
+        </div>
+        <div id="presetList" class="preset-list"></div>
+      </section>
+
+      <section class="panel queue-panel">
+        <div class="panel-header">
+          <span class="panel-title" data-i18n="activeMutations">Active Mutations</span>
+          <span class="chip chip-muted" id="mutCountChip">0</span>
+        </div>
+        <div id="mutationQueue" class="mutation-queue"></div>
+        <form id="manualMutForm" class="manual-mut-form">
+          <input
+            id="manualMutInput"
+            type="text"
+            class="text-input"
+            placeholder="112G>A, 86delAG, 100insT"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="addMut">Add</button>
+        </form>
+        <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+      </section>
+    </aside>
+
+    <!-- Main Center Workspace -->
+    <section class="workspace">
+      <!-- Top Verdict & Consequence Strip -->
+      <div class="verdict-strip">
+        <div class="verdict-card" id="nmdCard">
+          <div class="verdict-head">
+            <span class="verdict-kicker" data-i18n="nmdVerdictLabel">EJC 50–55 nt NMD VERDICT</span>
+            <span class="nmd-badge" id="nmdBadge">NORMAL</span>
+          </div>
+          <p class="verdict-expl" id="nmdExplanation">—</p>
+          <div class="ejc-meter">
+            <div class="ejc-meter-labels">
+              <span data-i18n="nmdZoneSensitive">&gt;55 nt: NMD Degraded</span>
+              <span id="ejcDistanceLabel">Stop → Last EJC: —</span>
+              <span data-i18n="nmdZoneEscape">&lt;50 nt / Final Exon: Escape</span>
+            </div>
+            <div class="ejc-bar-track">
+              <div class="ejc-zone-nmd"></div>
+              <div class="ejc-zone-border"></div>
+              <div class="ejc-zone-escape"></div>
+              <div class="ejc-pin" id="ejcPin" style="left: 85%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="verdict-card consequence-card">
+          <div class="verdict-head">
+            <span class="verdict-kicker" data-i18n="molecularConsequence">MOLECULAR CONSEQUENCE</span>
+            <span class="severity-badge" id="severityBadge">NONE</span>
+          </div>
+          <div class="consequence-row">
+            <span class="consequence-title" id="consequenceTitle">Wild-Type</span>
+            <code class="hgvs-pill" id="proteinHgvs">p.(=)</code>
+          </div>
+          <p class="verdict-expl" id="consequenceSummary">—</p>
+          <div id="exonUsageTags" class="exon-usage-tags"></div>
+        </div>
+      </div>
+
+      <!-- Interactive Canvas 2D Pre-mRNA Splicing Visualizer -->
+      <section class="panel canvas-panel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="panel-title" data-i18n="canvasTitle">Pre-mRNA Architecture &amp; Splice-Arc Debugger</span>
+            <span class="canvas-hint" data-i18n="canvasHint">Hover arcs or click exons/introns to inspect</span>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><i class="dot dot-teal"></i><span data-i18n="legCanonical">Canonical Splice</span></span>
+            <span class="legend-item"><i class="dot dot-amber"></i><span data-i18n="legCryptic">Cryptic / Exon Skip</span></span>
+            <span class="legend-item"><i class="dot dot-red"></i><span data-i18n="legDisrupted">Disrupted / Retained</span></span>
+            <span class="legend-item"><i class="dot dot-violet"></i><span data-i18n="legBP">Branch Point</span></span>
+            <span class="legend-item"><i class="dot dot-nmd"></i><span data-i18n="legNmdZone">50-nt NMD Boundary</span></span>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="spliceCanvas" height="270"></canvas>
+          <div id="canvasTooltip" class="canvas-tooltip hidden"></div>
+        </div>
+      </section>
+
+      <!-- Clickable Nucleotide Editor -->
+      <section class="panel editor-panel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="panel-title" data-i18n="seqEditorTitle">Interactive Pre-mRNA Sequence Editor</span>
+            <span class="canvas-hint" data-i18n="seqEditorHint">Click any nucleotide to introduce SNP, Deletion, or Insertion</span>
+          </div>
+          <div id="baseInspector" class="base-inspector">
+            <span class="inspector-empty" data-i18n="selectBasePrompt">Click a nucleotide below to edit...</span>
+          </div>
+        </div>
+        <div id="sequenceGrid" class="sequence-grid" aria-label="Interactive pre-mRNA nucleotide viewer"></div>
+      </section>
+
+      <!-- Tabbed Compiler Output: Proteome Git-Diff, Splice PWM Table, mRNA Diff, SNP Scanner -->
+      <section class="panel tabs-panel">
+        <div class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="tabProtDiff" role="tab" type="button" data-i18n="tabProtDiff">Proteome Git-Diff</button>
+          <button class="tab-btn" data-tab="tabPwm" role="tab" type="button" data-i18n="tabPwm">Splice-Site PWM Table</button>
+          <button class="tab-btn" data-tab="tabMrnaDiff" role="tab" type="button" data-i18n="tabMrnaDiff">Mature mRNA Diff</button>
+          <button class="tab-btn" data-tab="tabScanner" role="tab" type="button" data-i18n="tabScanner">Splice-Critical SNP Scanner</button>
+        </div>
+
+        <div id="tabProtDiff" class="tab-pane active">
+          <div class="diff-toolbar">
+            <span id="protDiffMeta" class="diff-meta"></span>
+            <span id="frameshiftPill" class="chip chip-red hidden" data-i18n="frameshiftDetected">FRAMESHIFT</span>
+          </div>
+          <div id="proteinTokenDiff" class="token-diff-view"></div>
+          <pre id="proteinUnifiedDiff" class="unified-diff"></pre>
+        </div>
+
+        <div id="tabPwm" class="tab-pane">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="colIntron">Intron</th>
+                  <th data-i18n="colEvent">Event</th>
+                  <th data-i18n="colDonor">5' Donor (bits)</th>
+                  <th data-i18n="colAcceptor">3' Acceptor (bits)</th>
+                  <th data-i18n="colBP">Branch Point (YURAY)</th>
+                  <th data-i18n="colDelta">Δ Bases</th>
+                  <th data-i18n="colNotes">Compiler Diagnostic</th>
+                </tr>
+              </thead>
+              <tbody id="pwmTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tabMrnaDiff" class="tab-pane">
+          <div class="mrna-meta" id="mrnaMeta"></div>
+          <pre id="mrnaUnifiedDiff" class="unified-diff"></pre>
+        </div>
+
+        <div id="tabScanner" class="tab-pane">
+          <div class="scanner-controls">
+            <div class="scanner-summary" id="scannerSummary" data-i18n="scannerIdle">
+              Click "Scan Critical SNPs" to run in-silico saturation mutagenesis across splice junctions &amp; introns.
+            </div>
+            <div class="scanner-actions">
+              <select id="scanModeSelect" class="select-input select-sm">
+                <option value="splice" data-i18n="scanModeSplice">Splice + Introns (Fast)</option>
+                <option value="full" data-i18n="scanModeFull">Full Gene (100%)</option>
+              </select>
+              <button id="btnRunScanTab" class="btn btn-accent btn-sm" type="button" data-i18n="runScanBtn">Run Scan</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="colVariant">Variant</th>
+                  <th data-i18n="colRegion">Region</th>
+                  <th data-i18n="colConsequence">Consequence</th>
+                  <th data-i18n="colDeltaPwm">|ΔPWM|</th>
+                  <th data-i18n="colNmd">NMD</th>
+                  <th data-i18n="colProtein">Protein</th>
+                  <th data-i18n="colAction">Test</th>
+                </tr>
+              </thead>
+              <tbody id="scannerTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
