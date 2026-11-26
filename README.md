@@ -1,5 +1,7 @@
 # GeneIDE — The Pre-mRNA Splicing, Mutation & NMD "Code Debugger"
 
+[![Live Demo](https://img.shields.io/badge/▶_Live_Demo-emiresti.github.io/geneide-38bdf8?style=for-the-badge&labelColor=0b1022)](https://emiresti.github.io/geneide/) [![CI](https://github.com/emiresti/geneide/actions/workflows/ci.yml/badge.svg)](https://github.com/emiresti/geneide/actions/workflows/ci.yml)
+
 > **Treating eukaryotic pre-mRNA splicing, open reading frame (ORF) translation, and Nonsense-Mediated Decay (NMD) quality control like a software compiler & debugger.**
 
 GeneIDE is a research-grade, **zero-dependency** Python 3.10+ computational biology package, CLI, and interactive dark-IDE Web Laboratory. Given an annotated multi-exon gene and any combination of SNPs, insertions, or deletions, GeneIDE scores splice sites with empirical Position Weight Matrices (PWMs), resolves cryptic splicing, exon skipping, and intron retention, compiles mature mRNA, translates the ORF, evaluates the **50–55 nt Exon-Junction Complex (EJC) NMD rule**, and generates a **Proteome & Transcript Git-Diff**.
